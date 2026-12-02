@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ember heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--ink:#140a0c;--cream:#ffe9cf;--ember:#ff8a5c;--rose:#ff5d7a;--dim:rgba(255,233,207,.5);
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);
+ font-family:'Caveat','Segoe Print','Bradley Hand',cursive;touch-action:none;-webkit-user-select:none;user-select:none}
+#stage{position:fixed;inset:0;cursor:grab}
+#stage:active{cursor:grabbing}
+#vig{position:fixed;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 46%,rgba(255,93,122,.10),transparent 55%),radial-gradient(ellipse at center,transparent 45%,rgba(8,3,4,.85) 100%)}
+#grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:screen;
+ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+ animation:g 1.2s steps(6) infinite}
+@keyframes g{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+#note-wrap{position:fixed;left:0;right:0;bottom:calc(25% + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#note{display:inline-block;pointer-events:auto;font-size:clamp(34px,6vw,58px);font-weight:600;line-height:1.1;outline:none;
+ transform:rotate(-2.2deg);padding:0 .2em;min-width:2ch;color:var(--cream);text-shadow:0 0 18px rgba(255,93,122,.55);
+ opacity:0;animation:in 2.4s ease 2.6s forwards;cursor:text}
+#note:focus{text-shadow:0 0 26px rgba(255,138,92,.8)}
+@keyframes in{to{opacity:1}}
+#scribble{display:block;margin:2px auto 0;width:min(260px,60vw);height:22px;transform:rotate(-1.6deg);overflow:visible}
+#scribble path{fill:none;stroke:var(--ember);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.6s ease 4.2s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#bar{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:26px;font-size:21px;color:var(--dim)}
+#bar button{all:unset;cursor:pointer;padding:2px 4px;border-bottom:1.5px dashed transparent;transition:color .2s,border-color .2s}
+#bar button:hover,#bar button:focus-visible{color:var(--cream);border-color:var(--ember)}
+#hint{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:21px;color:var(--dim);transition:opacity 2s;pointer-events:none;transform:rotate(.8deg)}
+#ctl{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(52px + env(safe-area-inset-bottom,0px));width:min(640px,92vw);display:flex;gap:22px;align-items:flex-end;touch-action:none}
+#ctl label{flex:1;display:block;font-size:20px;color:var(--cream);line-height:1}
+#ctl label span{display:flex;justify-content:space-between;margin-bottom:8px}
+#ctl label b{font-weight:500;color:var(--ember)}
+#ctl-title{position:fixed;left:0;right:0;bottom:calc(98px + env(safe-area-inset-bottom,0px));text-align:center;font-size:19px;color:var(--dim);transform:rotate(-1deg);pointer-events:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:0;border-top:2px dashed rgba(255,233,207,.35)}
+input[type=range]::-moz-range-track{height:0;border-top:2px dashed rgba(255,233,207,.35)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-9px;background:var(--cream);border-radius:50%;box-shadow:0 0 0 3px rgba(255,138,92,.35),0 0 14px 3px rgba(255,138,92,.8)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;background:var(--cream);border-radius:50%;box-shadow:0 0 0 3px rgba(255,138,92,.35),0 0 14px 3px rgba(255,138,92,.8)}
+input[type=range]:focus-visible{outline:1.5px dashed var(--ember);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){#grain{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="vig"></div>
+<div id="grain"></div>
+<div id="hint">tap to make sparks &middot; drag to turn it &middot; click the words to rewrite them</div>
+<div id="note-wrap">
+  <div id="note" contenteditable="true" spellcheck="false" aria-label="Your message">for you</div>
+  <svg id="scribble" viewBox="0 0 260 22" aria-hidden="true"><path d="M4 13 C40 5,70 19,110 11 S190 4,222 12 S250 14,256 9"/></svg>
+</div>
+<div id="ctl-title">under the stars</div>
+<div id="ctl">
+  <label><span>heartbeat <b id="o-beat"></b></span><input id="c-beat" type="range" min="0.4" max="2.2" step="0.05" value="1"></label>
+  <label><span>glow <b id="o-glow"></b></span><input id="c-glow" type="range" min="0.4" max="2.2" step="0.05" value="1"></label>
+  <label><span>particles <b id="o-parts"></b></span><input id="c-parts" type="range" min="4000" max="22000" step="1000" value="22000"></label>
+</div>
+<div id="bar">
+  <button id="replay">draw it again</button>
+  <button id="mode">keep it beating</button>
+</div>
+
+<script>
+const N = innerWidth < 700 ? 14000 : 22000;
+const S = {rate:1,bt:0,loop:true,t:0,dur:16,ox:0,oy:0,cx:0,cy:0,px:0,py:0,spx:0,spy:0,zoom:1,tz:1,drag:false,lx:0,ly:0,moved:0,kick:0,pinch:0,pz:1};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const gauss=(m=0,s=1)=>{const u=1-Math.random(),v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)*s+m};
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,400);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.setSize(innerWidth,innerHeight);
+stage.appendChild(renderer.domElement);
+const group=new THREE.Group(); scene.add(group);
+
+function sprite(){
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+  const g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.8)');
+  g.addColorStop(.6,'rgba(255,255,255,.16)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+}
+const tex=sprite();
+
+// slightly lopsided on purpose: people don't draw perfect hearts
+function curve(t){
+  let x=16*Math.pow(Math.sin(t),3);
+  const y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+  x*= x>0?1.03:.97;
+  return [x,y+.4*Math.sin(t*2)];
+}
+const pal=['#ff5d7a','#ff8a5c','#ffb27a','#ffe9cf','#e8365d','#ffd08a'].map(h=>new THREE.Color(h));
+const pos=new Float32Array(N*3),col=new Float32Array(N*3),siz=new Float32Array(N),prog=new Float32Array(N),seed=new Float32Array(N);
+for(let i=0;i<N;i++){
+  const t=Math.random()*6.2832,[bx,by]=curve(t),[ax,ay]=curve(t+.001);
+  const L=Math.hypot(ax-bx,ay-by)||1,nx=(ay-by)/L,ny=-(ax-bx)/L;
+  const na=t<=Math.PI?t/Math.PI:(6.2832-t)/Math.PI;
+  prog[i]=Math.min(1,Math.max(0,na+gauss(0,.03)));
+  const tp=.4+.6*Math.sin(na*Math.PI);
+  const r=gauss(0,1.1)*tp-Math.abs(gauss(0,.4))*tp*.6, z=gauss(0,2.2*tp);
+  pos[i*3]=bx+nx*r+gauss(0,.22);pos[i*3+1]=by+2+ny*r+gauss(0,.22);pos[i*3+2]=z;
+  const d=Math.hypot(r,z*.45),k=Math.random();
+  let c=d<.45&&k<.3?pal[3]:d<.95?(k<.5?pal[5]:pal[2]):d<1.8?(k<.6?pal[1]:pal[0]):pal[4];
+  const sh=.8+Math.random()*.4;
+  col[i*3]=Math.min(1,c.r*sh);col[i*3+1]=Math.min(1,c.g*sh);col[i*3+2]=Math.min(1,c.b*sh);
+  siz[i]=Math.random()<.06?rnd(2.2,3.6):rnd(.7,1.8);
+  seed[i]=Math.random()*6.2832;
+}
+const hg=new THREE.BufferGeometry();
+hg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+hg.setAttribute('aColor',new THREE.BufferAttribute(col,3));
+hg.setAttribute('aSize',new THREE.BufferAttribute(siz,1));
+hg.setAttribute('aProg',new THREE.BufferAttribute(prog,1));
+hg.setAttribute('aSeed',new THREE.BufferAttribute(seed,1));
+const hm=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uHead:{value:1.2},uTail:{value:-.3},uPulse:{value:0},uPx:{value:renderer.getPixelRatio()},uGlow:{value:1},uTex:{value:tex}},
+  vertexShader:`
+  attribute float aSize,aProg,aSeed;attribute vec3 aColor;
+  uniform float uTime,uHead,uTail,uPulse,uPx,uGlow;
+  varying vec3 vC;varying float vA;
+  void main(){
+    float reveal=1.-smoothstep(uHead-.14,uHead+.02,aProg);
+    float gone=1.-smoothstep(uTail-.14,uTail+.02,aProg);
+    vec3 p=position;
+    p+=vec3(sin(uTime*1.3+aSeed),cos(uTime*1.1+aSeed*1.7),sin(uTime*.9+aSeed*2.3))*.18;
+    p*=1.+uPulse*.07;
+    p-=(1.-reveal)*normalize(p+1e-4)*1.6;
+    p.y+=gone*(5.+aSeed);p.x+=sin(aSeed*3.)*gone*3.;p.z+=cos(aSeed*2.)*gone*3.;
+    float vis=reveal*(1.-gone);
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    gl_Position=projectionMatrix*mv;
+    float tw=.75+.4*(sin(uTime*2.+aSeed*3.)*.5+.5);
+    gl_PointSize=clamp(aSize*uGlow*tw*vis*(150./max(1.,-mv.z))*uPx*(1.+uPulse*.25),0.,46.);
+    float edge=smoothstep(.15,0.,abs(aProg-uHead))*step(uHead,1.05);
+    vC=(aColor+vec3(.4,.3,.2)*edge+vec3(.12,.04,.03)*uPulse)*(.7+.3*uGlow);
+    vA=vis;
+  }`,
+  fragmentShader:`
+  uniform sampler2D uTex;varying vec3 vC;varying float vA;
+  void main(){if(vA<.01)discard;float a=texture2D(uTex,gl_PointCoord).a*vA;if(a<.01)discard;gl_FragColor=vec4(vC,a);}`,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+});
+group.add(new THREE.Points(hg,hm));
+
+// embers: rising sparks, click bursts, drifting fireflies
+const E=900,ep=new Float32Array(E*3),ec=new Float32Array(E*3),ev=new Float32Array(E*3),el=new Float32Array(E),em=new Float32Array(E),eb=new Float32Array(E*3);
+for(let i=0;i<E;i++)ep[i*3+2]=-9999;
+const eg=new THREE.BufferGeometry();
+eg.setAttribute('position',new THREE.BufferAttribute(ep,3));
+eg.setAttribute('color',new THREE.BufferAttribute(ec,3));
+const em2=new THREE.PointsMaterial({size:1.0,map:tex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexColors:true});
+group.add(new THREE.Points(eg,em2));
+let ei=0;
+function spawn(x,y,z,vx,vy,vz,life,c){
+  const i=ei;ei=(ei+1)%E;
+  ep[i*3]=x;ep[i*3+1]=y;ep[i*3+2]=z;ev[i*3]=vx;ev[i*3+1]=vy;ev[i*3+2]=vz;
+  el[i]=em[i]=life;eb[i*3]=c.r;eb[i*3+1]=c.g;eb[i*3+2]=c.b;
+}
+function stepEmbers(dt){
+  for(let i=0;i<E;i++){
+    if(el[i]<=0){ec[i*3]=ec[i*3+1]=ec[i*3+2]=0;continue}
+    el[i]-=dt;const f=Math.max(0,el[i]/em[i]),k=f*f;
+    ev[i*3]*=.985;ev[i*3+1]=ev[i*3+1]*.985+.9*dt;ev[i*3+2]*=.985;
+    ep[i*3]+=ev[i*3]*dt+Math.sin(performance.now()*.001+i)*.004;
+    ep[i*3+1]+=ev[i*3+1]*dt;ep[i*3+2]+=ev[i*3+2]*dt;
+    ec[i*3]=eb[i*3]*k;ec[i*3+1]=eb[i*3+1]*k;ec[i*3+2]=eb[i*3+2]*k;
+  }
+  eg.attributes.position.needsUpdate=eg.attributes.color.needsUpdate=true;
+}
+function fromHeart(maxProg){
+  for(let n=0;n<6;n++){
+    const i=(Math.random()*N)|0;
+    if(prog[i]<=maxProg)return i;
+  }return -1;
+}
+
+// the sky: twinkling stars, plus the odd shooting one
+const SN=1500,sp=new Float32Array(SN*3),sz=new Float32Array(SN),sd=new Float32Array(SN),sc=new Float32Array(SN*3);
+const sCols=['#ffe9cf','#bcd2ff','#ffc2cf'].map(h=>new THREE.Color(h));
+for(let i=0;i<SN;i++){
+  const r=rnd(140,230),th=rnd(0,6.2832),ph=Math.acos(rnd(-1,1));
+  sp[i*3]=r*Math.sin(ph)*Math.cos(th);sp[i*3+1]=r*Math.cos(ph);sp[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+  sz[i]=Math.random()<.05?rnd(3.5,5):rnd(.9,2.6);sd[i]=rnd(0,6.2832);
+  const c=sCols[(Math.random()*3)|0];sc[i*3]=c.r;sc[i*3+1]=c.g;sc[i*3+2]=c.b;
+}
+const sg=new THREE.BufferGeometry();
+sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+sg.setAttribute('aSize',new THREE.BufferAttribute(sz,1));
+sg.setAttribute('aSeed',new THREE.BufferAttribute(sd,1));
+sg.setAttribute('aColor',new THREE.BufferAttribute(sc,3));
+const starMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uPx:{value:renderer.getPixelRatio()},uTex:{value:tex}},
+  vertexShader:`attribute float aSize,aSeed;attribute vec3 aColor;uniform float uTime,uPx;varying vec3 vC;varying float vA;
+  void main(){float tw=.45+.55*(sin(uTime*(.8+fract(aSeed)*1.6)+aSeed*5.)*.5+.5);vC=aColor;vA=.25+.75*tw;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=aSize*uPx*(.55+.6*tw);}`,
+  fragmentShader:`uniform sampler2D uTex;varying vec3 vC;varying float vA;void main(){gl_FragColor=vec4(vC,texture2D(uTex,gl_PointCoord).a*vA);}`,
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+});
+const stars=new THREE.Points(sg,starMat);scene.add(stars);
+let nextShoot=3;
+function shoot(t){
+  if(t<nextShoot)return;nextShoot=t+rnd(6,12);
+  const x=rnd(-8,26),y=rnd(14,26),vx=-rnd(22,30),vy=-rnd(7,11);
+  for(let k=0;k<26;k++)spawn(x-vx*k*.012,y-vy*k*.012,-10,vx,vy,0,rnd(.5,.9)*(1-k/40),pal[3]);
+}
+
+// pointer / camera
+const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,0,1),0),hit=new THREE.Vector3();
+function burst(cx,cy){
+  ray.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight*2-1)),camera);
+  if(!ray.ray.intersectPlane(plane,hit))return;
+  group.updateMatrixWorld();const p=group.worldToLocal(hit.clone());
+  for(let n=0;n<70;n++){
+    const a=rnd(0,6.2832),b=rnd(-1,1),s=rnd(2,9),r=Math.sqrt(1-b*b);
+    spawn(p.x,p.y,p.z,Math.cos(a)*r*s,Math.sin(a)*r*s+1,b*s,rnd(1.2,2.8),pal[(Math.random()*6)|0]);
+  }
+  S.kick=1;
+}
+stage.addEventListener('pointerdown',e=>{S.drag=true;S.lx=e.clientX;S.ly=e.clientY;S.moved=0});
+addEventListener('pointermove',e=>{
+  S.px=(e.clientX/innerWidth*2-1)*.2;S.py=(e.clientY/innerHeight*2-1)*.15;
+  if(S.drag){const dx=e.clientX-S.lx,dy=e.clientY-S.ly;S.moved+=Math.abs(dx)+Math.abs(dy);
+    S.ox+=dx*.007;S.oy=Math.max(-1.2,Math.min(1.2,S.oy+dy*.007));S.lx=e.clientX;S.ly=e.clientY}
+});
+addEventListener('pointerup',e=>{if(S.drag&&S.moved<8&&e.target===renderer.domElement)burst(e.clientX,e.clientY);S.drag=false});
+stage.addEventListener('wheel',e=>{e.preventDefault();S.tz=Math.max(.6,Math.min(1.6,S.tz+e.deltaY*.0008))},{passive:false});
+stage.addEventListener('touchstart',e=>{if(e.touches.length==2){S.drag=false;S.pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);S.pz=S.tz}},{passive:true});
+stage.addEventListener('touchmove',e=>{if(e.touches.length==2&&S.pinch>0){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);S.tz=Math.max(.6,Math.min(1.6,S.pz*S.pinch/d))}},{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+const modeBtn=document.getElementById('mode');
+document.getElementById('replay').onclick=()=>{S.loop=true;S.t=0;modeBtn.textContent='keep it beating'};
+modeBtn.onclick=()=>{S.loop=!S.loop;S.t=0;modeBtn.textContent=S.loop?'keep it beating':'let it fade again'};
+setTimeout(()=>document.getElementById('hint').style.opacity=0,9000);
+const cp=document.getElementById('c-parts');cp.max=N;cp.value=N;
+function bind(id,out,fn,fmt){const el=document.getElementById(id),o=document.getElementById(out);const f=()=>{const v=parseFloat(el.value);fn(v);o.textContent=fmt(v)};el.addEventListener('input',f);f()}
+bind('c-beat','o-beat',v=>S.rate=v,v=>Math.round(v*67)+' bpm');
+bind('c-glow','o-glow',v=>hm.uniforms.uGlow.value=v,v=>v.toFixed(1)+'x');
+bind('c-parts','o-parts',v=>hg.setDrawRange(0,v),v=>Math.round(v/1000)+'k');
+
+// an uneven, human heartbeat: lub-dub that never lands exactly the same twice
+function beat(t){
+  const w=t*1.12+.05*Math.sin(t*.8),c=w%1,i=Math.floor(w);
+  const j=.012*Math.sin(i*12.9898);
+  return Math.exp(-Math.pow((c-.14-j)/.055,2))+.6*Math.exp(-Math.pow((c-.3-j)/.05,2));
+}
+
+const clock=new THREE.Clock();
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05),el_=clock.elapsedTime;
+  let head=1.2,tail=-.3;
+  if(S.loop){
+    S.t=(S.t+dt)%S.dur;const t=S.t;
+    if(t<4.5){head=-.05+ease(t/4.5)*1.25}
+    else if(t<11){}
+    else if(t<14.5){tail=-.2+ease((t-11)/3.5)*1.4}
+    else{head=-.1;tail=1.2}
+  }else if(S.t<4){S.t+=dt;head=-.05+ease(Math.min(1,S.t/4))*1.25}
+  S.kick*=Math.pow(.02,dt);
+  S.bt+=dt*S.rate;const pulse=beat(S.bt)+S.kick*.9;
+  hm.uniforms.uTime.value=el_;starMat.uniforms.uTime.value=el_;stars.rotation.y=el_*.004+S.cx*.06;stars.rotation.x=S.cy*.06;hm.uniforms.uHead.value=head;hm.uniforms.uTail.value=tail;hm.uniforms.uPulse.value=pulse;
+
+  // sparks lift off the lit part of the heart
+  const lit=Math.min(1,Math.max(0,head)),alive=tail<1.1&&head>.05;
+  if(alive){
+    for(let n=0;n<(tail>-.1?4:1);n++){
+      const i=fromHeart(Math.min(lit,1.1));
+      if(i<0||prog[i]<tail)continue;
+      spawn(pos[i*3],pos[i*3+1],pos[i*3+2],gauss(0,.5),rnd(.3,1.6),gauss(0,.4),rnd(1.5,3.8),pal[(Math.random()*6)|0]);
+    }
+  }
+  if(Math.random()<.25)spawn(rnd(-30,30),rnd(-20,24),rnd(-14,10),rnd(-.3,.3),rnd(.1,.5),0,rnd(4,8),pal[1]);
+  shoot(el_);stepEmbers(dt);
+
+  S.cx+=(S.ox-S.cx)*.08;S.cy+=(S.oy-S.cy)*.08;S.zoom+=(S.tz-S.zoom)*.08;
+  S.spx+=(S.px-S.spx)*.05;S.spy+=(S.py-S.spy)*.05;
+  group.rotation.y=S.cx+S.spx+Math.sin(el_*.4)*.13;
+  group.rotation.x=S.cy+S.spy+Math.sin(el_*.3)*.04;
+  group.position.y=Math.sin(el_*.7)*.35;
+  camera.position.z=Math.max(38,50/camera.aspect)*S.zoom;
+  camera.lookAt(0,0,0);
+  renderer.render(scene,camera);
+}
+frame();
+</script>
+</body>
+</html>
